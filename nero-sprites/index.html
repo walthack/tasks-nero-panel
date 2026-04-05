@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>尼禄·克劳狄乌斯 - Sprite 动画展示</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      min-height: 100vh;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    h1 {
+      font-size: 2em;
+      margin-bottom: 10px;
+      text-shadow: 0 0 20px rgba(255, 100, 100, 0.5);
+    }
+    .subtitle { color: #aaa; margin-bottom: 30px; font-size: 0.9em; }
+    
+    .stage {
+      background: rgba(255,255,255,0.05);
+      border: 2px solid rgba(255,100,100,0.3);
+      border-radius: 16px;
+      padding: 40px;
+      margin-bottom: 30px;
+      min-width: 300px;
+      min-height: 300px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+    }
+    .stage canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      max-width: 100%;
+      max-height: 400px;
+    }
+    
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      justify-content: center;
+      margin-bottom: 20px;
+      max-width: 800px;
+    }
+    .control-group {
+      background: rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 15px 20px;
+    }
+    .control-group label {
+      display: block;
+      font-size: 0.8em;
+      color: #888;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+    .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      background: rgba(255,100,100,0.2);
+      border: 1px solid rgba(255,100,100,0.4);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9em;
+      transition: all 0.2s;
+    }
+    button:hover { background: rgba(255,100,100,0.4); }
+    button.active {
+      background: rgba(255,100,100,0.6);
+      border-color: #ff6464;
+      box-shadow: 0 0 15px rgba(255,100,100,0.3);
+    }
+    
+    .info {
+      background: rgba(255,255,255,0.05);
+      border-radius: 12px;
+      padding: 15px 20px;
+      font-size: 0.85em;
+      color: #aaa;
+      max-width: 600px;
+      text-align: center;
+    }
+    .info strong { color: #ff6464; }
+    
+    .stats {
+      margin-top: 10px;
+      font-size: 0.8em;
+      color: #666;
+    }
+  </style>
+</head>
+<body>
+  <h1>⚔️ 尼禄·克劳狄乌斯</h1>
+  <p class="subtitle">Nero Claudius - Sprite Animation Showcase</p>
+  
+  <div class="stage">
+    <canvas id="spriteCanvas" width="256" height="256"></canvas>
+  </div>
+  
+  <div class="controls">
+    <div class="control-group">
+      <label>动画 Animation</label>
+      <div class="btn-group" id="animButtons"></div>
+    </div>
+    <div class="control-group">
+      <label>方向 Direction</label>
+      <div class="btn-group">
+        <button class="dir-btn active" data-dir="right">➡️ 右 Right</button>
+        <button class="dir-btn" data-dir="left">⬅️ 左 Left</button>
+      </div>
+    </div>
+    <div class="control-group">
+      <label>FPS</label>
+      <div class="btn-group">
+        <button class="fps-btn" data-fps="6">6</button>
+        <button class="fps-btn active" data-fps="8">8</button>
+        <button class="fps-btn" data-fps="10">10</button>
+        <button class="fps-btn" data-fps="12">12</button>
+      </div>
+    </div>
+  </div>
+  
+  <div class="info">
+    <strong id="currentAnim">idle_front</strong> | 
+    方向: <strong id="currentDir">right</strong> | 
+    FPS: <strong id="currentFps">8</strong>
+    <div class="stats" id="frameStats"></div>
+  </div>
+
+  <script>
+    // Sprite sheets configuration
+    const ANIMATIONS = {
+      idle_front: { frames: 25, fps: 8, label: 'Idle (正面)' },
+      idle_side: { frames: 25, fps: 8, label: 'Idle (侧面)' },
+      walk_side: { frames: 25, fps: 10, label: 'Walk (行走)' },
+      run_side: { frames: 25, fps: 12, label: 'Run (奔跑)' },
+      attack_front: { frames: 35, fps: 10, label: 'Attack (攻击)' },
+      victory_front: { frames: 25, fps: 8, label: 'Victory (胜利)' },
+      wave_front: { frames: 25, fps: 8, label: 'Wave (挥手)' },
+      dance_front: { frames: 25, fps: 10, label: 'Dance (舞蹈)' },
+    };
+
+    let currentAnim = 'idle_front';
+    let currentDir = 'right';
+    let currentFps = 8;
+    let currentFrame = 0;
+    let loadedImages = {};
+    let lastFrameTime = 0;
+
+    const canvas = document.getElementById('spriteCanvas');
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+
+    // Load all sprite sheets
+    async function loadSprites() {
+      const promises = [];
+      for (const [animName, config] of Object.entries(ANIMATIONS)) {
+        for (const dir of ['right', 'left']) {
+          const key = `${animName}_${dir}`;
+          const path = `nero-sprites/${animName}/${animName}_${dir}.png`;
+          const promise = loadImage(path, key);
+          promises.push(promise);
+        }
+      }
+      await Promise.all(promises);
+      console.log('All sprites loaded:', Object.keys(loadedImages).length);
+      startAnimation();
+    }
+
+    function loadImage(path, key) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          loadedImages[key] = img;
+          console.log(`Loaded: ${key} (${img.width}x${img.height})`);
+          resolve();
+        };
+        img.onerror = () => {
+          console.error(`Failed to load: ${path}`);
+          resolve(); // Still resolve to continue loading others
+        };
+        img.src = path;
+      });
+    }
+
+    function createAnimButtons() {
+      const container = document.getElementById('animButtons');
+      for (const [key, config] of Object.entries(ANIMATIONS)) {
+        const btn = document.createElement('button');
+        btn.textContent = config.label;
+        btn.className = key === currentAnim ? 'active' : '';
+        btn.onclick = () => setAnimation(key);
+        container.appendChild(btn);
+      }
+    }
+
+    function setAnimation(anim) {
+      currentAnim = anim;
+      currentFrame = 0;
+      document.querySelectorAll('#animButtons button').forEach(btn => {
+        btn.classList.toggle('active', btn.textContent === ANIMATIONS[anim].label);
+      });
+      updateInfo();
+    }
+
+    function setDirection(dir) {
+      currentDir = dir;
+      document.querySelectorAll('.dir-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.dir === dir);
+      });
+      updateInfo();
+    }
+
+    function setFps(fps) {
+      currentFps = fps;
+      document.querySelectorAll('.fps-btn').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.dataset.fps) === fps);
+      });
+      updateInfo();
+    }
+
+    function updateInfo() {
+      document.getElementById('currentAnim').textContent = ANIMATIONS[currentAnim].label;
+      document.getElementById('currentDir').textContent = currentDir;
+      document.getElementById('currentFps').textContent = currentFps;
+      const config = ANIMATIONS[currentAnim];
+      document.getElementById('frameStats').textContent = 
+        `帧数: ${config.frames} | 循环时长: ${(config.frames / currentFps).toFixed(1)}s`;
+    }
+
+    function drawFrame() {
+      const key = `${currentAnim}_${currentDir}`;
+      const img = loadedImages[key];
+      
+      if (!img) {
+        ctx.fillStyle = '#333';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#fff';
+        ctx.font = '14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Loading...', canvas.width/2, canvas.height/2);
+        return;
+      }
+
+      const config = ANIMATIONS[currentAnim];
+      const cols = Math.ceil(Math.sqrt(config.frames));
+      const rows = Math.ceil(config.frames / cols);
+      const frameW = img.width / cols;
+      const frameH = img.height / rows;
+
+      const col = currentFrame % cols;
+      const row = Math.floor(currentFrame / cols);
+
+      canvas.width = frameW;
+      canvas.height = frameH;
+
+      ctx.drawImage(
+        img,
+        col * frameW, row * frameH, frameW, frameH,
+        0, 0, frameW, frameH
+      );
+    }
+
+    function startAnimation() {
+      function animate(timestamp) {
+        const interval = 1000 / currentFps;
+        if (timestamp - lastFrameTime >= interval) {
+          const config = ANIMATIONS[currentAnim];
+          currentFrame = (currentFrame + 1) % config.frames;
+          drawFrame();
+          lastFrameTime = timestamp;
+        }
+        requestAnimationFrame(animate);
+      }
+      requestAnimationFrame(animate);
+    }
+
+    // Event listeners
+    document.querySelectorAll('.dir-btn').forEach(btn => {
+      btn.onclick = () => setDirection(btn.dataset.dir);
+    });
+    document.querySelectorAll('.fps-btn').forEach(btn => {
+      btn.onclick = () => setFps(parseInt(btn.dataset.fps));
+    });
+
+    // Initialize
+    createAnimButtons();
+    updateInfo();
+    loadSprites();
+  </script>
+</body>
+</html>

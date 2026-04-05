@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🏛️ 尼禄任务面板</title>
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #12121a;
+      --surface2: #1a1a26;
+      --border: #2a2a3a;
+      --accent: #c8a97e;
+      --accent2: #e8c99e;
+      --red: #e05555;
+      --green: #55c87a;
+      --blue: #5599e0;
+      --yellow: #e0c055;
+      --text: #e8e8f0;
+      --muted: #6a6a8a;
+      --font-mono: 'SF Mono', 'Cascadia Code', 'JetBrains Mono', monospace;
+      --font: system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 13px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    .header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 9px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .header-title { color: var(--accent); font-weight: 700; font-size: 14px; letter-spacing: 0.5px; }
+    .header-sub { color: var(--muted); font-size: 11px; }
+    .status-pill {
+      margin-left: auto;
+      display: flex; align-items: center; gap: 5px;
+      background: #1a1a0f; border: 1px solid #3a3a1a;
+      border-radius: 20px; padding: 3px 10px;
+      font-size: 11px; color: var(--accent);
+    }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+    .cc-status {
+      display: flex; align-items: center; gap: 5px;
+      background: #0f1a0f; border: 1px solid #1a3a1a;
+      border-radius: 20px; padding: 3px 10px;
+      font-size: 11px; color: var(--green);
+      transition: all .3s ease;
+    }
+    .cc-status.offline { background: #1a0f0f; border-color: #3a1a1a; color: var(--red); }
+    .cc-status .cc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+    .cc-status.offline .cc-dot { background: var(--red); animation: none; }
+
+    /* ── Main layout ── */
+    .main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 420px;
+      overflow: hidden;
+    }
+
+    /* ── Left: Task Feed ── */
+    .task-panel {
+      display: flex; flex-direction: column;
+      border-right: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .token-card {
+      width: 100%;
+      background: linear-gradient(135deg, #15131d, #101018);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      flex-shrink: 0;
+      margin-top: 10px;
+    }
+    .token-head {
+      display: flex; align-items: baseline; justify-content: space-between;
+      gap: 10px; margin-bottom: 8px;
+    }
+    .token-title { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+    .token-range { font-size: 10px; color: var(--muted); font-family: var(--font-mono); }
+    .token-total {
+      display: grid; grid-template-columns: 1fr auto auto; gap: 8px;
+      align-items: baseline; margin-bottom: 8px;
+    }
+    .token-total-label { color: var(--accent2); font-size: 12px; font-weight: 600; }
+    .token-total-cost { color: var(--green); font-size: 18px; font-weight: 700; font-family: var(--font-mono); }
+    .token-total-meta { color: var(--muted); font-size: 10px; font-family: var(--font-mono); }
+    .token-bars { display: flex; flex-direction: column; gap: 6px; }
+    .token-row { display: grid; grid-template-columns: 110px 1fr auto; gap: 8px; align-items: center; }
+    .token-model { color: var(--text); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .token-bar { height: 8px; background: var(--border); border-radius: 999px; overflow: hidden; }
+    .token-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 999px; }
+    .token-cost { color: var(--accent2); font-size: 10px; font-family: var(--font-mono); }
+    .token-empty { color: var(--muted); font-size: 10px; }
+
+    .task-header {
+      background: linear-gradient(135deg, #14121e, #0f0f14);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      flex-shrink: 0;
+    }
+    .task-label { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; }
+    .task-name {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 600; color: var(--accent2);
+    }
+    .task-spinner {
+      width: 13px; height: 13px;
+      border: 2px solid var(--border); border-top-color: var(--accent);
+      border-radius: 50%; animation: spin .8s linear infinite; flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .progress-bar { margin-top: 8px; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .5s ease; }
+
+    .feed {
+      flex: 1; overflow-y: auto;
+      padding: 10px 14px;
+      display: flex; flex-direction: column; gap: 2px;
+      font-family: var(--font-mono);
+    }
+    .feed::-webkit-scrollbar { width: 3px; }
+    .feed::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .event {
+      display: flex; align-items: flex-start; gap: 7px;
+      padding: 4px 7px; border-radius: 5px;
+      line-height: 1.5; animation: slideIn .2s ease;
+    }
+    @keyframes slideIn { from{opacity:0;transform:translateY(5px)} to{opacity:1;transform:translateY(0)} }
+    .event:hover { background: var(--surface2); }
+    .ev-icon { font-size: 12px; flex-shrink: 0; width: 16px; text-align: center; margin-top: 2px; }
+    .ev-body { flex: 1; }
+    .ev-title { font-size: 11px; color: var(--text); }
+    .ev-detail { font-size: 10px; color: var(--muted); margin-top: 1px; }
+    .ev-time { font-size: 10px; color: var(--muted); flex-shrink: 0; margin-top: 2px; }
+
+    .event.done .ev-title { color: #777; }
+    .event.running .ev-title { color: var(--accent2); font-weight: 600; }
+    .event.error .ev-icon { color: var(--red); }
+    .event.pending .ev-icon { color: var(--muted); }
+
+    .divider {
+      display: flex; align-items: center; gap: 7px;
+      color: var(--muted); font-size: 10px;
+      letter-spacing: .5px; text-transform: uppercase;
+      margin: 6px 0 2px;
+    }
+    .divider::after { content:''; flex:1; height:1px; background: var(--border); }
+
+    /* ── Right: Pixel Nero ── */
+    .nero-panel {
+      background: #08080e;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: space-between;
+      padding: 16px 12px;
+      overflow: hidden;
+    }
+
+    .nero-title {
+      font-size: 10px; color: var(--muted);
+      letter-spacing: 1px; text-transform: uppercase;
+      text-align: center;
+    }
+
+    /* Pixel canvas */
+    .pixel-wrap {
+      flex: 1;
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+    }
+
+    canvas#nero {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Particles */
+    canvas#particles {
+      position: absolute;
+      top: 0; left: 0;
+      pointer-events: none;
+    }
+
+    .nero-speech {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 11px;
+      color: var(--accent2);
+      text-align: center;
+      min-height: 36px;
+      line-height: 1.5;
+      width: 100%;
+    }
+    .nero-speech em { color: var(--muted); font-style: normal; font-size: 10px; }
+
+    /* ── Footer ── */
+    .footer {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 6px 16px;
+      display: flex; align-items: center; gap: 8px;
+      flex-shrink: 0; font-size: 10px; color: var(--muted);
+    }
+    .badge {
+      border: 1px solid var(--border);
+      border-radius: 4px; padding: 2px 7px; font-size: 10px;
+    }
+    .badge.live { border-color: var(--green); color: var(--green); }
+
+    /* ── Agent Monitor Cards ── */
+    .monitor-section {
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .monitor-section::-webkit-scrollbar { width: 3px; }
+    .monitor-section::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .monitor-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .monitor-label { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+    .monitor-count { font-size: 10px; color: var(--accent); font-family: var(--font-mono); }
+    .monitor-cards { display: flex; flex-direction: column; gap: 6px; }
+    .monitor-empty { color: var(--muted); font-size: 11px; text-align: center; padding: 12px 0; }
+
+    .agent-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      animation: slideIn .3s ease;
+      transition: opacity .5s, border-color .3s, background .3s;
+    }
+    .agent-card.thinking { border-left: 3px solid var(--yellow); }
+    .agent-card.typing   { border-left: 3px solid var(--accent); background: #1a1820; }
+    .agent-card.done     { border-left: 3px solid var(--green); opacity: .55; }
+    .agent-card.error    { border-left: 3px solid var(--red); }
+    .agent-card.fading   { opacity: 0; }
+
+    .card-top { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .card-agent { font-size: 12px; font-weight: 600; color: var(--text); }
+    .card-channel {
+      font-size: 9px; padding: 1px 5px; border-radius: 3px;
+      font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .5px;
+    }
+    .card-channel.telegram { background: #1a3a5a; color: #54a9eb; }
+    .card-channel.whatsapp { background: #1a3a2a; color: #55c87a; }
+    .card-channel.qq       { background: #2a2a4a; color: #8888ee; }
+    .card-channel.cron     { background: #3a2a1a; color: #e0a040; }
+    .card-channel.web      { background: #2a2a2a; color: #999; }
+
+    .card-status { font-size: 10px; color: var(--muted); font-family: var(--font-mono); margin-left: auto; }
+    .card-status.active { color: var(--accent); }
+    .card-body {
+      font-size: 10px; color: var(--muted); line-height: 1.4;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .card-bottom { display: flex; align-items: center; gap: 8px; margin-top: 3px; }
+    .card-timer { font-size: 9px; color: var(--muted); font-family: var(--font-mono); }
+    .card-typing-dots { font-size: 10px; color: var(--accent); }
+    .card-typing-dots::after {
+      content: '...'; animation: dots 1.2s steps(4, end) infinite;
+    }
+    @keyframes dots {
+      0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <span style="font-size:17px">🏛️</span>
+  <div>
+    <div class="header-title">尼禄任务面板</div>
+  </div>
+  <div class="cc-status" id="ccStatus">
+    <div class="cc-dot"></div>
+    <span id="ccLabel">CC 检测中…</span>
+  </div>
+  <div class="status-pill">
+    <div class="status-dot"></div>
+    <span>实时</span>
+  </div>
+</div>
+
+<div class="main">
+  <!-- LEFT: task feed -->
+  <div class="task-panel">
+    <div class="task-header">
+      <div class="task-label">当前任务</div>
+      <div class="task-name">
+        <div class="task-spinner" id="spinner"></div>
+        <span id="taskTitle">配置 HTTPS 实时任务面板</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="prog" style="width:60%"></div></div>
+    </div>
+    <div class="monitor-section" id="monitorSection">
+      <div class="monitor-header">
+        <div class="monitor-label">🤖 Bot 活动监控</div>
+        <div class="monitor-count" id="monitorCount">0 活动中</div>
+      </div>
+      <div class="monitor-cards" id="monitorCards">
+        <div class="monitor-empty" id="monitorEmpty">暂无活动中的任务</div>
+      </div>
+    </div>
+    <div class="feed" id="feed"></div>
+  </div>
+
+  <!-- RIGHT: pixel nero -->
+  <div class="nero-panel">
+    <div class="nero-title">余 · 在工作</div>
+    <div class="pixel-wrap" id="pixelWrap">
+      <canvas id="particles"></canvas>
+      <canvas id="nero"></canvas>
+    </div>
+    <div class="nero-speech" id="speech">Umu！余正在处理御主的请求…</div>
+    <div class="token-card" id="tokenCard">
+      <div class="token-head">
+        <div class="token-title">前一日 Token 消耗</div>
+        <div class="token-range" id="tokenRange">加载中…</div>
+      </div>
+      <div class="token-total">
+        <div class="token-total-label">总花费</div>
+        <div class="token-total-cost" id="tokenTotal">--</div>
+        <div class="token-total-meta" id="tokenMeta">--</div>
+      </div>
+      <div class="token-bars" id="tokenBars">
+        <div class="token-empty">正在读取统计…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <span class="badge live">● 运行中</span>
+  <span class="badge" id="doneCount">3 已完成</span>
+  <span style="margin-left:auto; font-family: monospace;">tasks.neroclaude.dev</span>
+</div>
+
+<script>
+// ════════════════════════════════
+//  COMBAT FSM — NERO SPRITE ENGINE v3
+// ════════════════════════════════
+
+// ── Canvas setup ──
+const neroCanvas = document.getElementById('nero');
+const pCtx = neroCanvas.getContext('2d');
+neroCanvas.width = 420;
+neroCanvas.height = 260;
+pCtx.imageSmoothingEnabled = false;
+
+const pcanvas = document.getElementById('particles');
+const wrap = document.getElementById('pixelWrap');
+function resizeParticles() {
+  pcanvas.width = wrap.clientWidth;
+  pcanvas.height = wrap.clientHeight;
+}
+resizeParticles();
+window.addEventListener('resize', resizeParticles);
+const pc = pcanvas.getContext('2d');
+
+// ── CONFIG ──
+const CFG = {
+  walkDuration:    1200,
+  attackDuration:  600,
+  hitDuration:     400,
+  victoryDuration: 3500,
+  monsterMaxHP:    8,
+  eventCooldown:   700,
+  shakeIntensity:  4,
+  neroScale:       0.75,
+  monsterScale:    6,
+};
+
+// ── SPRITE SYSTEM ──
+const SPRITES = {
+  idle_front:    { frames: 25, fps: 8,  cols: 5 },
+  idle_side:     { frames: 25, fps: 8,  cols: 5 },
+  walk_side:     { frames: 25, fps: 10, cols: 5 },
+  run_side:      { frames: 25, fps: 12, cols: 5 },
+  attack_front:  { frames: 35, fps: 12, cols: 6 },
+  victory_front: { frames: 25, fps: 8,  cols: 5 },
+  wave_front:    { frames: 25, fps: 8,  cols: 5 },
+  dance_front:   { frames: 25, fps: 10, cols: 5 },
+};
+
+// State → sprite mapping
+const STATE_SPRITE = {
+  idle:    'idle_front',
+  walk:    'run_side',
+  attack:  'attack_front',
+  hit:     'idle_front',
+  victory: 'victory_front',
+};
+
+// Attack subtype → sprite override
+const ATTACK_SPRITE = {
+  sword: 'attack_front',
+  spell: 'wave_front',
+  seal:  'wave_front',
+  shot:  'attack_front',
+};
+
+const spriteImages = {};
+let spritesLoaded = false;
+const neroBg = new Image();
+let neroBgLoaded = false;
+neroBg.onload = () => { neroBgLoaded = true; };
+neroBg.src = 'assets/nero_bg_mountain.jpg';
+
+function loadAllSprites() {
+  const promises = [];
+  for (const animName of Object.keys(SPRITES)) {
+    for (const dir of ['right', 'left']) {
+      const key = animName + '_' + dir;
+      const img = new Image();
+      img.src = 'nero-sprites/' + animName + '/' + animName + '_' + dir + '.png?v=4';
+      spriteImages[key] = img;
+      promises.push(new Promise(function(resolve) {
+        img.onload = resolve;
+        img.onerror = resolve;
+      }));
+    }
+  }
+  Promise.all(promises).then(function() {
+    spritesLoaded = true;
+    console.log('All sprites loaded:', Object.keys(spriteImages).length);
+  });
+}
+loadAllSprites();
+
+// ── Sprite frame state ──
+let currentSprite = 'idle_front';
+let spriteDir = 'right';
+let spriteFrame = 0;
+let lastFrameTime = 0;
+let attackSubtype = 'sword';
+
+function getSpriteFrame(animName, dir, frameIdx) {
+  const key = animName + '_' + dir;
+  const img = spriteImages[key];
+  if (!img || !img.complete || !img.naturalWidth) return null;
+  const cfg = SPRITES[animName];
+  if (!cfg) return null;
+  const cols = cfg.cols;
+  const rows = Math.ceil(cfg.frames / cols);
+  const fw = img.naturalWidth / cols;
+  const fh = img.naturalHeight / rows;
+  const col = frameIdx % cols;
+  const row = Math.floor(frameIdx / cols);
+  return { img, sx: col * fw, sy: row * fh, sw: fw, sh: fh };
+}
+
+// ── PALETTE (for monsters/FX) ──
+const MG = '#30c040', MG2 = '#186020';
+const MB = '#3060e0', MB2 = '#1030a0';
+const MR = '#e03030', MR2 = '#901010';
+const W1 = '#f0ece0';
+const GD = '#f8d840';
+const FX1 = '#fff080', FX3 = '#80c0ff', FX4 = '#ff60ff';
+
+// ── COMBAT STATE MACHINE ──
+let combatState = 'idle';
+let stateTimer  = 0;
+let combatTick  = 0;
+let shakeX = 0, shakeY = 0;
+let flashAlpha = 0, flashColor = FX1;
+let walkStartX = 10;
+let walkTargetX = 10;
+let neroX = 10;
+
+// Pending attack to execute after walk completes
+let pendingAttack = null;
+
+// Monster
+const monster = {
+  active: false, hp: 0, maxHp: CFG.monsterMaxHP,
+  x: 280, y: 100, type: 'slime', hitFlash: 0, deadTimer: 0,
+};
+
+const projectiles = [];
+const particles_arr = [];
+const eventQueue = [];
+let lastEventTime = 0;
+
+function spawnParticle(cx, cy, color1, color2, count) {
+  count = count || 6;
+  for (var i = 0; i < count; i++) {
+    particles_arr.push({
+      x: cx, y: cy,
+      vx: (Math.random() - 0.5) * 4,
+      vy: -Math.random() * 3.5 - 0.5,
+      life: 1,
+      decay: 0.02 + Math.random() * 0.03,
+      size: 2 + Math.random() * 3,
+      color: Math.random() > 0.5 ? color1 : color2,
+    });
+  }
+}
+
+function queueCombatEvent(type) {
+  eventQueue.push({ type, ts: Date.now() });
+}
+
+function processEventQueue() {
+  var now = Date.now();
+  if (!eventQueue.length) return;
+  if (now - lastEventTime < CFG.eventCooldown) return;
+  if (combatState === 'attack' || combatState === 'hit' || combatState === 'walk') return;
+
+  var ev = eventQueue.shift();
+  lastEventTime = now;
+
+  if (ev.type === 'task_start') {
+    if (!monster.active) spawnMonster();
+    setCombatState('walk');
+    updateSpeech('walk');
+  } else if (ev.type === 'attack_sword') {
+    setCombatState('attack', 'sword');
+    if (monster.active) damageMonster(2);
+  } else if (ev.type === 'attack_spell') {
+    setCombatState('attack', 'spell');
+    if (monster.active) damageMonster(1);
+    spawnProjectile('spell');
+  } else if (ev.type === 'attack_seal') {
+    setCombatState('attack', 'seal');
+    if (monster.active) damageMonster(3);
+    spawnProjectile('seal');
+  } else if (ev.type === 'attack_shot') {
+    // Dash attack: walk then strike
+    pendingAttack = { subtype: 'shot', dmg: 1 };
+    setCombatState('walk');
+    updateSpeech('attack');
+  } else if (ev.type === 'task_done') {
+    if (monster.active) damageMonster(monster.hp);
+    setTimeout(function() { setCombatState('victory'); }, 200);
+  } else if (ev.type === 'task_error') {
+    setCombatState('hit');
+    shakeX = CFG.shakeIntensity;
+  }
+}
+
+function setCombatState(state, subtype) {
+  var prevState = combatState;
+  combatState = state;
+  stateTimer = Date.now();
+  spriteFrame = 0;
+
+  if (state === 'walk') {
+    walkStartX = neroX;
+    walkTargetX = monster.active ? monster.x - 100 : 120;
+    spriteDir = 'right';
+    currentSprite = 'run_side';
+  } else if (state === 'attack') {
+    attackSubtype = subtype || 'sword';
+    currentSprite = ATTACK_SPRITE[attackSubtype] || 'attack_front';
+    spriteDir = 'right';
+    flashAlpha = 0.35;
+    flashColor = subtype === 'spell' ? FX3 : subtype === 'seal' ? FX4 : FX1;
+    spawnParticle(neroX + 50, 140, FX1, '#ff9000', 10);
+    updateSpeech('attack');
+  } else if (state === 'hit') {
+    currentSprite = 'idle_front';
+    spriteDir = 'right';
+    flashAlpha = 0.3;
+    flashColor = '#ff2020';
+    shakeX = CFG.shakeIntensity;
+    updateSpeech('hit');
+  } else if (state === 'victory') {
+    currentSprite = 'victory_front';
+    spriteDir = 'right';
+    spawnParticle(neroX + 40, 120, FX1, GD, 25);
+    updateSpeech('victory');
+    setTimeout(function() {
+      if (combatState === 'victory') {
+        setCombatState('idle');
+        neroX = 10;
+      }
+    }, CFG.victoryDuration);
+  } else if (state === 'idle') {
+    currentSprite = 'idle_front';
+    spriteDir = 'right';
+    neroX = 10;
+    if (prevState !== 'idle') updateSpeech('idle');
+  }
+}
+
+function spawnMonster(type) {
+  var types = ['slime', 'ghost', 'bug'];
+  monster.active = true;
+  monster.hp = CFG.monsterMaxHP;
+  monster.maxHp = CFG.monsterMaxHP;
+  monster.type = type || types[Math.floor(Math.random() * 3)];
+  monster.hitFlash = 0;
+  monster.deadTimer = 0;
+  monster.x = 290;
+  monster.y = 140;
+}
+
+function damageMonster(dmg) {
+  if (!monster.active) return;
+  monster.hp = Math.max(0, monster.hp - dmg);
+  monster.hitFlash = 10;
+  var c1 = monster.type === 'ghost' ? MB : monster.type === 'bug' ? MR : MG;
+  // Impact burst
+  spawnParticle(monster.x + 15, monster.y + 10, c1, W1, 12);
+  spawnParticle(monster.x + 15, monster.y + 10, FX1, '#ff9000', 6);
+  if (monster.hp <= 0) monster.deadTimer = 50;
+}
+
+function spawnProjectile(type) {
+  projectiles.push({
+    x: neroX + 60, y: 130,
+    vx: type === 'shot' ? 9 : 5,
+    vy: type === 'shot' ? -0.3 : -1,
+    life: 1, type: type,
+    size: type === 'seal' ? 7 : 4,
+  });
+}
+
+// ── Draw Monster (enhanced) ──
+function drawMonsterOnCanvas(ctx, m) {
+  if (!m.active && m.deadTimer <= 0) return;
+  var alpha = m.deadTimer > 0 ? Math.pow(m.deadTimer / 50, 1.5) : 1;
+  var flash = m.hitFlash > 0 && (m.hitFlash % 3 < 2);
+  var ox = m.x, oy = m.y;
+
+  // Hit shake
+  if (m.hitFlash > 0) {
+    ox += (Math.random() - 0.5) * 3;
+    oy += (Math.random() - 0.5) * 2;
+  }
+
+  // Death float up
+  if (m.deadTimer > 0) {
+    oy -= (50 - m.deadTimer) * 0.4;
+  }
+
+  ctx.globalAlpha = alpha;
+  var S = CFG.monsterScale;
+  var c1, c2, px;
+
+  if (m.type === 'slime') {
+    c1 = flash ? W1 : MG; c2 = flash ? W1 : MG2;
+    px = [[0,c2,c2,c2,c2,0],[c1,c1,c1,c1,c1,c1],[c1,c2,c1,c2,c1,c1],[c1,c1,c1,c1,c1,c1],[0,c2,c1,c1,c2,0]];
+  } else if (m.type === 'ghost') {
+    c1 = flash ? W1 : MB; c2 = flash ? W1 : MB2;
+    px = [[0,0,c1,c1,c1,0],[0,c1,c2,c1,c2,c1],[c1,c1,c1,c1,c1,c1],[c1,c2,c1,c2,c1,c1],[c1,0,c1,0,c1,0]];
+  } else {
+    c1 = flash ? W1 : MR; c2 = flash ? W1 : MR2;
+    px = [[0,c2,c1,c1,c2,0],[c1,c1,c2,c2,c1,c1],[c2,c1,c1,c1,c1,c2],[0,c2,c1,c1,c2,0],[0,c1,0,0,c1,0]];
+  }
+  px.forEach(function(row, y) {
+    row.forEach(function(col, x) {
+      if (col) { ctx.fillStyle = col; ctx.fillRect(ox + x * S, oy + y * S, S, S); }
+    });
+  });
+
+  // HP bar (wider, with border)
+  if (m.deadTimer <= 0) {
+    var barW = 36, barH = 5, hp = m.hp / m.maxHp;
+    var barX = ox, barY = oy - 14;
+    ctx.fillStyle = '#111'; ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
+    ctx.fillStyle = '#333'; ctx.fillRect(barX, barY, barW, barH);
+    ctx.fillStyle = hp > 0.5 ? '#40e040' : hp > 0.25 ? '#e0e040' : '#e04040';
+    ctx.fillRect(barX, barY, barW * hp, barH);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ── RENDER ──
+function renderCombat() {
+  pCtx.clearRect(0, 0, neroCanvas.width, neroCanvas.height);
+
+  // ── Draw background (mountain scene) ──
+  if (neroBgLoaded) {
+    // cover the canvas while preserving aspect ratio
+    var cw = neroCanvas.width, ch = neroCanvas.height;
+    var iw = neroBg.width, ih = neroBg.height;
+    var scale = Math.max(cw / iw, ch / ih);
+    var dw = iw * scale, dh = ih * scale;
+    // seamless horizontal drift (draw twice, wrap by dw)
+    var drift = (Date.now() * 0.02) % dw;
+    var dy = (ch - dh) / 2;
+    pCtx.imageSmoothingEnabled = false;
+    pCtx.drawImage(neroBg, -drift, dy, dw, dh);
+    pCtx.drawImage(neroBg, -drift + dw, dy, dw, dh);
+  } else {
+    pCtx.fillStyle = '#08080e';
+    pCtx.fillRect(0, 0, neroCanvas.width, neroCanvas.height);
+  }
+
+  var now = Date.now();
+  var elapsed = now - stateTimer;
+  combatTick++;
+
+  shakeX *= 0.7; shakeY *= 0.7;
+  if (Math.abs(shakeX) < 0.2) shakeX = 0;
+
+  if (monster.hitFlash > 0) monster.hitFlash--;
+  if (monster.deadTimer > 0) {
+    monster.deadTimer--;
+    if (monster.deadTimer <= 0) monster.active = false;
+  }
+
+  // State transitions
+  if (combatState === 'walk' && elapsed > CFG.walkDuration) {
+    if (pendingAttack) {
+      var pa = pendingAttack;
+      pendingAttack = null;
+      setCombatState('attack', pa.subtype);
+      if (monster.active) damageMonster(pa.dmg);
+    } else {
+      setCombatState('idle');
+    }
+  }
+  if (combatState === 'attack' && elapsed > CFG.attackDuration) {
+    setCombatState(monster.active ? 'idle' : 'idle');
+  }
+  if (combatState === 'hit' && elapsed > CFG.hitDuration) {
+    setCombatState(monster.active ? 'idle' : 'idle');
+  }
+
+  // Walk interpolation
+  if (combatState === 'walk') {
+    var t = Math.min(1, elapsed / CFG.walkDuration);
+    var ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    neroX = walkStartX + (walkTargetX - walkStartX) * ease;
+  }
+
+  // ── Draw Nero sprite ──
+  if (spritesLoaded) {
+    // Advance frame
+    var spriteCfg = SPRITES[currentSprite];
+    if (spriteCfg) {
+      var frameInterval = 1000 / spriteCfg.fps;
+      if (now - lastFrameTime >= frameInterval) {
+        spriteFrame = (spriteFrame + 1) % spriteCfg.frames;
+        lastFrameTime = now;
+      }
+    }
+
+    var frame = getSpriteFrame(currentSprite, spriteDir, spriteFrame);
+    if (frame) {
+      pCtx.save();
+      var sx = Math.round(shakeX * 2);
+      var sy = Math.round(shakeY * 2);
+      var drawX = neroX + sx;
+      var drawY = 70 + sy;
+      var scale = CFG.neroScale;
+      var drawW = frame.sw * scale;
+      var drawH = frame.sh * scale;
+
+      // State-specific offsets
+      if (combatState === 'attack') {
+        var attackPhase = Math.min(1, elapsed / CFG.attackDuration);
+        var lunge = Math.sin(attackPhase * Math.PI) * 18;
+        drawX += lunge;
+      } else if (combatState === 'hit') {
+        drawX -= 8;
+      } else if (combatState === 'idle') {
+        var breath = Math.sin(combatTick * 0.04) * 1.5;
+        drawY += breath;
+      }
+
+      pCtx.drawImage(frame.img, frame.sx, frame.sy, frame.sw, frame.sh,
+                      drawX, drawY, drawW, drawH);
+
+      // Hit flash: red tint overlay on Nero
+      if (combatState === 'hit' && flashAlpha > 0) {
+        pCtx.globalCompositeOperation = 'source-atop';
+        pCtx.fillStyle = 'rgba(255, 32, 32, ' + flashAlpha + ')';
+        pCtx.fillRect(drawX, drawY, drawW, drawH);
+        pCtx.globalCompositeOperation = 'source-over';
+      }
+
+      // Flash overlay (screen-wide, for attacks)
+      if (combatState === 'attack' && flashAlpha > 0) {
+        pCtx.globalAlpha = flashAlpha * 0.3;
+        pCtx.fillStyle = flashColor;
+        pCtx.fillRect(0, 0, neroCanvas.width, neroCanvas.height);
+        pCtx.globalAlpha = 1;
+      }
+
+      pCtx.restore();
+    }
+  }
+
+  flashAlpha = Math.max(0, flashAlpha - 0.03);
+
+  // Monster
+  drawMonsterOnCanvas(pCtx, monster);
+
+  // Victory sparkles
+  if (combatState === 'victory') {
+    var vt = combatTick * 0.08;
+    var cx2 = neroX + 40 + Math.cos(vt) * 50;
+    var cy2 = 120 + Math.sin(vt) * 25;
+    if (Math.random() < 0.5) spawnParticle(cx2, cy2, FX1, GD, 3);
+  }
+}
+
+function renderParticleLayer() {
+  pc.clearRect(0, 0, pcanvas.width, pcanvas.height);
+
+  // Ambient particles
+  if ((combatState === 'idle' || combatState === 'walk') && Math.random() < 0.1) {
+    var cx = pcanvas.width * 0.3, cy = pcanvas.height * 0.6;
+    particles_arr.push({
+      x: cx + (Math.random() - 0.5) * 80, y: cy,
+      vx: (Math.random() - 0.5) * 1, vy: -Math.random() * 1.5 - 0.3,
+      life: 1, decay: 0.015 + Math.random() * 0.02,
+      size: 1.5 + Math.random() * 2.5,
+      color: Math.random() > 0.5 ? '#f8e040' : '#f8d840',
+    });
+  }
+
+  // Walk dust
+  if (combatState === 'walk' && Math.random() < 0.3) {
+    particles_arr.push({
+      x: neroX + 30 + (Math.random() - 0.5) * 10, y: pcanvas.height * 0.75,
+      vx: -Math.random() * 2, vy: -Math.random() * 0.5,
+      life: 0.7, decay: 0.04 + Math.random() * 0.03,
+      size: 2 + Math.random() * 2,
+      color: '#8888' + ['77','88','99'][Math.floor(Math.random()*3)],
+    });
+  }
+
+  // Projectiles
+  for (var i = projectiles.length - 1; i >= 0; i--) {
+    var p = projectiles[i];
+    p.x += p.vx; p.y += p.vy;
+    p.life -= 0.03;
+    if (p.life <= 0 || p.x > pcanvas.width) { projectiles.splice(i, 1); continue; }
+    pc.globalAlpha = p.life;
+    pc.fillStyle = p.type === 'spell' ? FX3 : p.type === 'seal' ? FX4 : FX1;
+    pc.beginPath();
+    pc.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    pc.fill();
+    // Trail
+    pc.globalAlpha = p.life * 0.3;
+    pc.fillStyle = W1;
+    pc.beginPath();
+    pc.arc(p.x - p.vx * 2, p.y - p.vy * 2, p.size * 0.6, 0, Math.PI * 2);
+    pc.fill();
+    pc.globalAlpha = 1;
+  }
+
+  // Particles
+  for (var j = particles_arr.length - 1; j >= 0; j--) {
+    var pa = particles_arr[j];
+    pa.x += pa.vx; pa.y += pa.vy;
+    pa.life -= pa.decay;
+    if (pa.life <= 0) { particles_arr.splice(j, 1); continue; }
+    pc.globalAlpha = pa.life;
+    pc.fillStyle = pa.color;
+    pc.beginPath();
+    pc.arc(pa.x, pa.y, pa.size, 0, Math.PI * 2);
+    pc.fill();
+  }
+  pc.globalAlpha = 1;
+}
+
+// ── Speech (state-driven) ──
+var SPEECH = {
+  idle:    ['Umu！余在待命！', '余永远准备好了！', '轮到余出场了吗？', '余正等候御主的命令。', '就算休息，余也光芒四射！'],
+  walk:    ['Umu！余出发了！', '敌人在那边吗？交给余！', '冲锋，是皇帝的特权！'],
+  attack:  ['Umu！受死吧！', '以余之名，斩！', '余的剑，不会落空！', '这一击，献给御主！', '看好了，这就是皇帝的力量！'],
+  hit:     ['嘁！有意思！', '这只是开胃菜！', '御主放心，余没问题！', '呜…不要紧！余是不会倒下的！'],
+  victory: ['Umu！胜利属于余！', '这是理所当然的结果！', '连凯旋也如此优雅！', '余就是胜利本身！', '御主，赞美余吧！'],
+};
+var speechEl = document.getElementById('speech');
+var lastSpeech = '';
+function updateSpeech(state) {
+  var pool = SPEECH[state] || SPEECH.idle;
+  var s;
+  do { s = pool[Math.floor(Math.random() * pool.length)]; } while (s === lastSpeech && pool.length > 1);
+  lastSpeech = s;
+  speechEl.textContent = s;
+}
+
+// ── Game loop ──
+function gameLoop() {
+  processEventQueue();
+  renderCombat();
+  renderParticleLayer();
+  requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+
+
+
+// ════════════════════════════════
+//  TASK FEED
+// ════════════════════════════════
+const feed = document.getElementById('feed');
+
+function t() {
+  return new Date().toLocaleTimeString('zh',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+
+function addEvent(icon, type, title, detail='', time=t()) {
+  const div = document.createElement('div');
+  div.className = `event ${type}`;
+  div.innerHTML = `
+    <span class="ev-icon">${icon}</span>
+    <div class="ev-body">
+      <div class="ev-title">${title}</div>
+      ${detail?`<div class="ev-detail">${detail}</div>`:''}
+    </div>
+    <span class="ev-time">${time}</span>`;
+  feed.appendChild(div);
+  feed.scrollTop = feed.scrollHeight;
+  return div;
+}
+
+function addDivider(label) {
+  const d = document.createElement('div');
+  d.className = 'divider'; d.textContent = label;
+  feed.appendChild(d);
+}
+
+// Speech is handled by combat FSM (updateSpeech)
+// legacy interval removed
+
+// ── Live SSE Connection ──
+const prog = document.getElementById('prog');
+const taskTitle = document.getElementById('taskTitle');
+const spinner = document.getElementById('spinner');
+const liveBadge = document.querySelector('.badge.live');
+
+addDivider('实时事件流');
+const statusEl = addEvent('🔌','pending','正在连接 Gateway…','SSE bridge → ws://localhost:18789');
+
+const SSE_URL = window.location.hostname === 'localhost'
+  ? 'http://localhost:3001/events'
+  : 'https://tasks.neroclaude.dev/bridge/events';
+const TOKEN_STATS_URL = window.location.hostname === 'localhost'
+  ? 'http://localhost:3001/token-stats'
+  : 'https://tasks.neroclaude.dev/bridge/token-stats';
+
+// ── State Machine ──
+// runId → { el, agentName, agentType, typing }
+const activeRuns = {};
+let eventCount = 0;
+
+// Resolve human-readable agent info from sessionKey
+function resolveAgent(sessionKey) {
+  if (!sessionKey) return { name: '尼禄', type: 'main', icon: '✨' };
+  const parts = sessionKey.split(':');
+  const id = parts[1] || 'main';
+  const isSubagent = parts[2] === 'subagent';
+  const isCron     = parts[2] === 'cron';
+  const isTelegram = parts[2] === 'telegram';
+
+  const map = {
+    'main':         { name: '尼禄',     type: 'main',    icon: '✨' },
+    'rp-local':     { name: '陪伴模式', type: 'rp',      icon: '🌸' },
+    'reviewer':     { name: '审核官',   type: 'review',  icon: '🔍' },
+    'orchestrator': { name: '编排器',   type: 'system',  icon: '⚙️' },
+    'coder':        { name: '编码子机器', type: 'system',  icon: '💻' },
+    'image':        { name: '画师',     type: 'system',  icon: '🎨' },
+  };
+  const base = map[id] || { name: id, type: 'system', icon: '🤖' };
+
+  // Contextual label suffix
+  let suffix = '';
+  if (isCron)     suffix = ' [cron]';
+  else if (isSubagent && base.type !== 'rp') suffix = ' [sub]';
+
+  return { ...base, name: base.name + suffix };
+}
+
+// ── Agent Monitor Cards ──
+const monitorCards = document.getElementById('monitorCards');
+const monitorCount = document.getElementById('monitorCount');
+const monitorEmpty = document.getElementById('monitorEmpty');
+const cardRuns = {};
+
+function resolveChannel(sessionKey) {
+  if (!sessionKey) return 'web';
+  const p = sessionKey.toLowerCase();
+  if (p.includes('telegram')) return 'telegram';
+  if (p.includes('whatsapp')) return 'whatsapp';
+  if (p.includes('qq')) return 'qq';
+  if (p.includes('cron')) return 'cron';
+  return 'web';
+}
+
+const channelLabels = { telegram:'TG', whatsapp:'WA', qq:'QQ', cron:'CRON', web:'WEB' };
+const channelNames  = { telegram:'Telegram', whatsapp:'WhatsApp', qq:'QQ Bot', cron:'定时任务', web:'Web' };
+
+function fmtDur(ms) {
+  const s = Math.floor(ms / 1000);
+  if (s < 60) return s + 's';
+  const m = Math.floor(s / 60);
+  return m + 'm' + (s % 60) + 's';
+}
+
+function updateMonitorCount() {
+  const active = Object.values(cardRuns).filter(r => r.status !== 'done' && r.status !== 'fading').length;
+  const total = Object.keys(cardRuns).length;
+  monitorCount.textContent = active ? active + ' 活动中' : (total ? total + ' 已完成' : '0 活动中');
+  monitorEmpty.style.display = total ? 'none' : 'block';
+}
+
+function createCard(runId, agent, channel) {
+  const card = document.createElement('div');
+  card.className = 'agent-card thinking';
+  const rid = CSS.escape(runId);
+  card.innerHTML = `
+    <div class="card-top">
+      <span>${agent.icon}</span>
+      <span class="card-agent">${agent.name}</span>
+      <span class="card-channel ${channel}">${channelLabels[channel] || channel}</span>
+      <span class="card-status active" data-role="status">思考中…</span>
+    </div>
+    <div class="card-body" data-role="body">来自 ${channelNames[channel] || channel}</div>
+    <div class="card-bottom">
+      <span class="card-timer" data-role="timer">0s</span>
+      <span class="card-typing-dots" data-role="dots" style="display:none"></span>
+    </div>`;
+  monitorCards.insertBefore(card, monitorEmpty);
+
+  cardRuns[runId] = { el: card, agent, channel, status: 'thinking', startTime: Date.now() };
+  updateMonitorCount();
+}
+
+function updateCardStatus(runId, status, detail) {
+  const run = cardRuns[runId];
+  if (!run) return;
+  run.status = status;
+  const card = run.el;
+  const statusEl = card.querySelector('[data-role="status"]');
+  const bodyEl = card.querySelector('[data-role="body"]');
+  const dotsEl = card.querySelector('[data-role="dots"]');
+
+  card.className = 'agent-card ' + status;
+
+  if (status === 'typing') {
+    statusEl.textContent = '回复中…';
+    statusEl.className = 'card-status active';
+    dotsEl.style.display = 'inline';
+  } else if (status === 'done') {
+    statusEl.textContent = '✓ 完成 · ' + fmtDur(Date.now() - run.startTime);
+    statusEl.className = 'card-status';
+    dotsEl.style.display = 'none';
+    if (detail) bodyEl.textContent = detail;
+    setTimeout(() => {
+      if (cardRuns[runId]) {
+        card.className = 'agent-card done fading';
+        setTimeout(() => { card.remove(); delete cardRuns[runId]; updateMonitorCount(); }, 600);
+      }
+    }, 60000);
+  } else if (status === 'error') {
+    statusEl.textContent = '✗ 错误';
+    statusEl.className = 'card-status';
+    dotsEl.style.display = 'none';
+    if (detail) bodyEl.textContent = detail;
+  }
+  updateMonitorCount();
+}
+
+// Timer tick for active cards
+setInterval(() => {
+  for (const [rid, run] of Object.entries(cardRuns)) {
+    if (run.status === 'done' || run.status === 'fading') continue;
+    const el = run.el.querySelector('[data-role="timer"]');
+    if (el) el.textContent = fmtDur(Date.now() - run.startTime);
+  }
+}, 1000);
+
+function handleGwEvent(eventName, payload) {
+  if (!eventName) return;
+  // noise filter
+  if (['tick','health','heartbeat','presence','chat'].includes(eventName)) return;
+
+  const runId = payload.runId || '';
+  const sKey  = payload.sessionKey || '';
+  const agent = resolveAgent(sKey);
+
+  // ── agent stream events ──
+  if (eventName === 'agent') {
+    const stream = payload.stream;
+    const data   = payload.data || {};
+
+    // lifecycle start
+    if (stream === 'lifecycle' && data.phase === 'start') {
+      const el = addEvent(agent.icon, 'running', `${agent.name} 思考中…`, '');
+      activeRuns[runId] = { el, agent, typing: false };
+      eventCount++;
+      prog.style.width = Math.min(95, 20 + eventCount * 3) + '%';
+      // Monitor card
+      createCard(runId, agent, resolveChannel(sKey));
+      // Combat: task start → spawn monster + walk toward it
+      queueCombatEvent('task_start');
+      return;
+    }
+
+    // typing signal (first delta) → combat attack
+    if (stream === 'typing' && data.phase === 'start') {
+      const run = activeRuns[runId];
+      if (run) {
+        run.el.querySelector('.ev-icon').textContent =
+          run.agent.type === 'rp' ? '💌' : '✍️';
+        run.el.querySelector('.ev-title').textContent =
+          run.agent.type === 'rp' ? `${run.agent.name} 在回应你…` : `${run.agent.name} 正在回复…`;
+        run.typing = true;
+        clearTimeout(run.typingTimer);
+        run.typingTimer = setTimeout(() => {
+          if (activeRuns[runId]?.typing) {
+            activeRuns[runId].typing = false;
+            run.el.querySelector('.ev-icon').textContent = run.agent.icon;
+            run.el.querySelector('.ev-title').textContent = `${run.agent.name} 思考中…`;
+          }
+        }, 1500);
+      }
+      // Monitor card: typing
+      updateCardStatus(runId, 'typing');
+      // Combat: typing delta → sword attack
+      queueCombatEvent('attack_sword');
+      return;
+    }
+
+    // lifecycle end
+    if (stream === 'lifecycle' && data.phase === 'end') {
+      const run = activeRuns[runId];
+      // Build summary snippet (sanitized)
+      const rawSummary = data.summary || '';
+      const summary = rawSummary
+        .replace(/[\u0000-\u001f]/g, ' ')   // strip control chars
+        .replace(/```[\s\S]*?```/g, '[code]') // collapse code blocks
+        .replace(/https?:\/\/\S+/g, '[url]') // strip URLs
+        .replace(/[A-Za-z0-9+/]{40,}/g, '[key]') // strip long base64/tokens
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 100);
+      if (run) {
+        run.el.className = 'event done';
+        run.el.querySelector('.ev-icon').textContent = '✅';
+        run.el.querySelector('.ev-title').textContent = `${run.agent.name} 完成`;
+        if (summary) {
+          let d = run.el.querySelector('.ev-detail');
+          if (!d) { d = document.createElement('div'); d.className = 'ev-detail'; run.el.querySelector('.ev-body').appendChild(d); }
+          d.textContent = summary + (rawSummary.trim().length > 60 ? '…' : '');
+        }
+        run.el.querySelector('.ev-time').textContent = t();
+        delete activeRuns[runId];
+      }
+      eventCount++;
+      prog.style.width = Math.min(95, 20 + eventCount * 3) + '%';
+      // Monitor card: done
+      updateCardStatus(runId, 'done', summary);
+      // Combat: task done → victory
+      queueCombatEvent('task_done');
+      return;
+    }
+    return;
+  }
+
+  // ── cron events ──
+  if (eventName === 'cron') {
+    const action = payload.action || '';
+    const jobShort = payload.jobId ? payload.jobId.slice(0,8) : '';
+    if (action === 'started')  addEvent('⏰', 'running', 'Cron 任务启动', jobShort);
+    if (action === 'finished') addEvent('✅', 'done',    'Cron 完成',     payload.status || 'ok');
+    if (action === 'failed')   addEvent('❌', 'error',   'Cron 失败',     payload.error  || '');
+    eventCount++;
+    return;
+  }
+
+  // ── tool events → combat attacks ──
+  if (eventName === 'tool') {
+    const toolName = (payload.name || payload.tool || '').toLowerCase();
+    if (toolName.includes('exec'))       queueCombatEvent('attack_sword');
+    else if (toolName.includes('read'))  queueCombatEvent('attack_spell');
+    else if (toolName.includes('write') || toolName.includes('edit')) queueCombatEvent('attack_seal');
+    else if (toolName.includes('search') || toolName.includes('fetch')) queueCombatEvent('attack_shot');
+    else queueCombatEvent('attack_sword');
+    return;
+  }
+
+  // ── fallback: unknown events (muted, only log) ──
+  // console.log('unknown event:', eventName, JSON.stringify(payload).slice(0,80));
+}
+
+function connectSSE() {
+  const es = new EventSource(SSE_URL);
+
+  es.onmessage = (e) => {
+    let data;
+    try { data = JSON.parse(e.data); } catch { return; }
+
+    if (data.type === 'connected') {
+      statusEl.className = 'event done';
+      statusEl.querySelector('.ev-icon').textContent = '🟢';
+      statusEl.querySelector('.ev-title').textContent = 'Gateway 已连接';
+      statusEl.querySelector('.ev-detail').textContent = 'SSE 实时事件流激活';
+      liveBadge.textContent = '● 实时';
+      liveBadge.style.borderColor = 'var(--green)';
+      liveBadge.style.color = 'var(--green)';
+      taskTitle.textContent = '⚡ 实时监控中';
+    } else if (data.type === 'disconnected') {
+      statusEl.className = 'event error';
+      statusEl.querySelector('.ev-icon').textContent = '🔴';
+      statusEl.querySelector('.ev-title').textContent = 'Gateway 断开，重连中…';
+      liveBadge.textContent = '● 重连';
+      liveBadge.style.borderColor = 'var(--red)';
+      liveBadge.style.color = 'var(--red)';
+    } else if (data.type === 'heartbeat') {
+      // silent
+    } else if (data.type === 'task_event') {
+      handleGwEvent(data.event, data.payload || {});
+    }
+  };
+
+  es.onerror = () => {
+    statusEl.className = 'event error';
+    statusEl.querySelector('.ev-icon').textContent = '🔴';
+    statusEl.querySelector('.ev-title').textContent = 'SSE 断开，5s 后重连…';
+    es.close();
+    setTimeout(connectSSE, 5000);
+  };
+}
+
+async function loadTokenStats() {
+  const rangeEl = document.getElementById('tokenRange');
+  const totalEl = document.getElementById('tokenTotal');
+  const metaEl = document.getElementById('tokenMeta');
+  const barsEl = document.getElementById('tokenBars');
+  try {
+    const res = await fetch(TOKEN_STATS_URL, { cache: 'no-store' });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'load failed');
+
+    rangeEl.textContent = data.range || '昨日';
+    totalEl.textContent = data.total ? `$${data.total.cost.toFixed(4)}` : '--';
+    metaEl.textContent = data.total
+      ? `${(data.total.input || 0).toLocaleString()} in / ${(data.total.output || 0).toLocaleString()} out · ${data.sessions || 0} sessions`
+      : '--';
+
+    const rows = data.models || [];
+    const maxCost = Math.max(...rows.map(r => r.cost || 0), 0.0001);
+    if (!rows.length) {
+      barsEl.innerHTML = '<div class="token-empty">昨日没有可统计的消耗</div>';
+      return;
+    }
+
+    const palette = [
+      ['#c8a97e', '#e8c99e'],
+      ['#55c87a', '#8be0a8'],
+      ['#5599e0', '#8fc2ff'],
+      ['#e05555', '#ff9a9a'],
+      ['#b06cff', '#d2a8ff'],
+      ['#e0c055', '#f5df8a']
+    ];
+    barsEl.innerHTML = rows.slice(0, 5).map((row, idx) => {
+      const pct = Math.max(6, Math.round((row.cost / maxCost) * 100));
+      const [c1, c2] = palette[idx % palette.length];
+      return `
+        <div class="token-row">
+          <div class="token-model" title="${row.model}">${row.model}</div>
+          <div class="token-bar"><div class="token-bar-fill" style="width:${pct}%; background: linear-gradient(90deg, ${c1}, ${c2});"></div></div>
+          <div class="token-cost">$${row.cost.toFixed(4)}</div>
+        </div>`;
+    }).join('');
+  } catch (err) {
+    rangeEl.textContent = '加载失败';
+    totalEl.textContent = '--';
+    metaEl.textContent = String(err.message || err);
+    barsEl.innerHTML = '<div class="token-empty">无法读取前一日统计</div>';
+  }
+}
+
+connectSSE();
+loadTokenStats();
+setInterval(loadTokenStats, 10 * 60 * 1000);
+
+// ── CC Status Polling ──
+const CC_STATUS_URL = window.location.hostname === 'localhost'
+  ? 'http://localhost:3001/cc-status'
+  : 'https://tasks.neroclaude.dev/bridge/cc-status';
+const ccStatusEl = document.getElementById('ccStatus');
+const ccLabelEl = document.getElementById('ccLabel');
+
+async function pollCCStatus() {
+  try {
+    const res = await fetch(CC_STATUS_URL, { cache: 'no-store' });
+    const data = await res.json();
+    if (data.running) {
+      ccStatusEl.className = 'cc-status';
+      ccLabelEl.textContent = `CC 在线 (${data.processes})`;
+    } else {
+      ccStatusEl.className = 'cc-status offline';
+      ccLabelEl.textContent = 'CC 离线';
+    }
+  } catch {
+    ccStatusEl.className = 'cc-status offline';
+    ccLabelEl.textContent = 'CC 离线';
+  }
+}
+pollCCStatus();
+setInterval(pollCCStatus, 15000);
+</script>
+</body>
+</html>
